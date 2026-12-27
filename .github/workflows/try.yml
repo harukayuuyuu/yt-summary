@@ -1,0 +1,31 @@
+# 段階2のお試し用。確認が終わったら消す。
+name: お試し（Gemini）
+on:
+  workflow_dispatch:
+    inputs:
+      short_url:
+        description: 短い動画のURL（3〜15分くらい）
+        required: true
+      long_url:
+        description: 長い動画のURL（1時間以上）
+        required: true
+      model:
+        description: モデル名（そのままでOK）
+        required: true
+        default: gemini-3.8-flash
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: 暗号化のテスト
+        run: node scripts/test-crypto.mjs
+      - name: 要約のお試し
+        run: node scripts/try-gemini.mjs
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
