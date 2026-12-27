@@ -1,0 +1,35 @@
+name: 毎日の更新
+on:
+  schedule:
+    - cron: '23 5 * * *'
+      timezone: 'Asia/Tokyo'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# 作り直しと同時に動かないように、順番を待つ
+concurrency:
+  group: data
+  queue: max
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main # 順番待ちの間に更新されたデータを使う
+      - run: node scripts/test-crypto.mjs
+      - name: 新着を集めて要約する
+        run: node scripts/run.mjs daily
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+          CHANNELS: ${{ secrets.CHANNELS }}
+          GEMINI_MODEL_MAIN: ${{ vars.GEMINI_MODEL_MAIN }}
+          GEMINI_MODEL_LITE: ${{ vars.GEMINI_MODEL_LITE }}
+      - name: 保存する
+        run: bash scripts/save.sh

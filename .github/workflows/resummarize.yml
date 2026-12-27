@@ -1,0 +1,32 @@
+name: 要約の作り直し
+on:
+  workflow_dispatch:
+    inputs:
+      request:
+        description: ページのボタンが自動で入れます（手では使いません）
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data
+  queue: max
+
+jobs:
+  redo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main # 順番待ちの間に更新されたデータを使う
+      - name: 1本だけ作り直す
+        run: node scripts/run.mjs redo
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+          GEMINI_MODEL_MAIN: ${{ vars.GEMINI_MODEL_MAIN }}
+          GEMINI_MODEL_LITE: ${{ vars.GEMINI_MODEL_LITE }}
+      - name: 保存する
+        run: bash scripts/save.sh

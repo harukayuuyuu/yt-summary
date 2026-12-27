@@ -7,7 +7,7 @@
 
 ---
 
-## その1：お試しの準備（今やるのはここまで）
+## その1：置き場所とGeminiの準備
 
 ### 1. GitHubに置き場所（リポジトリ）を作る
 1. ブラウザで https://github.com/new を開く（手帳アプリと同じアカウントでログイン）
@@ -31,19 +31,54 @@ APIキーは、プログラムがGeminiを使うための合言葉です。
 4. **Name** に `GEMINI_API_KEY`、**Secret** にコピーしたキーを貼る
 5. **Add secret**（登録）を押す
 
-### 4. Claudeに「準備できた」と伝える
-Claudeがファイルを GitHub に送ります（送る前に確認します）。
+---
 
-### 5. お試しを動かす（ファイルを送ったあと）
-1. `yt-summary` のページで **Actions** を押す
-2. 左側の「お試し（Gemini）」を押す
-3. 右側の **Run workflow**（実行）を押し、動画のURLを2つ入れる
-   - 短い動画：3〜15分くらい
-   - 長い動画：1時間以上
-   - **お試しの結果は誰でも見られます。登録したいチャンネルとは関係のない動画を選んでください**
-4. 緑の **Run workflow** を押し、5〜15分ほど待つ
-5. 終わったら Claude に「終わった」と伝える
+## その2：動画を集める準備
+
+### 4. YouTubeのAPIキーを作る
+1. **開発用のGoogleアカウント**で https://console.cloud.google.com/apis/library/youtube.googleapis.com を開く
+2. 画面の上のほうで、プロジェクトが `yt-summary` になっているか確かめる（違えば押して選ぶ）
+3. 「**有効にする**」を押す
+4. https://console.cloud.google.com/apis/credentials を開く
+5. 「**認証情報を作成**」→「**API キー**」を押す
+6. 名前は `youtube` など。「**API の制限**」で「キーを制限」を選び、**YouTube Data API v3** だけに印を付ける（このキーで他のことができないようにするため）
+7. 作成して、キーをコピーする
+
+無料試用や支払いの登録をすすめられても、**登録しない**でください。
+
+### 5. ページを開くパスワードを決める
+- **12文字以上**にしてください。短いと、暗号化したデータを破られるおそれがあります（12文字より短いと、アプリは止まります）
+- ほかで使っていないものにしてください
+- 忘れると中身を開けません。紙やパスワード管理アプリに控えてください
+
+### 6. GitHubに3つ登録する
+https://github.com/harukayuuyuu/yt-summary/settings/secrets/actions を開き、**New repository secret** から1つずつ登録します。
+
+| Name（名前） | Secret（中身） |
+|---|---|
+| `YOUTUBE_API_KEY` | 4で作ったキー |
+| `SITE_PASSWORD` | 5で決めたパスワード |
+| `CHANNELS` | 登録したいチャンネル。1行に1つ |
+
+`CHANNELS` の書き方：YouTubeでチャンネルのページを開き、上に出るアドレス（URL）をそのまま貼ります。
+
+```
+https://www.youtube.com/@channel-a
+https://www.youtube.com/@channel-b
+```
+
+動画のURLではなく、**チャンネルのページのURL**です。
+
+### 7. 動かす
+1. `yt-summary` のページで **Actions** → 左の「毎日の更新」を押す
+2. **Run workflow** → 緑の **Run workflow** を押す
+
+最初は10本の要約に、15〜60分ほどかかります。残りは翌日から自動で進みます。
+
+### 困ったとき
+- **パスワードを変えたい**：`SITE_PASSWORD` だけを変えると、前のデータを開けず止まります。変える前に Claude に相談してください
+- **GitHubから英語のメールが来る**：自動実行が失敗したときに、GitHubが送るものです。止めたいときは https://github.com/settings/notifications の「Actions」で変えられます
 
 ---
 
-YouTubeのAPIキー、ページの公開、スマホへの追加などは、次の段階でここに書き足します。
+ページの公開、スマホへの追加、作り直しボタンの設定は、次の段階でここに書き足します。
