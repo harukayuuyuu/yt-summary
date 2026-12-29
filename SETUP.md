@@ -117,3 +117,10 @@ https://www.youtube.com/@channel-b
 ### チャンネルを増やす・減らす
 `CHANNELS` は、登録した中身をあとから見ることができません。変えるときは、残したいものも含めて**全部のURLを書き直します**。
 https://github.com/harukayuuyuu/yt-summary/settings/secrets/actions の `CHANNELS` の鉛筆マークから変えられます。
+
+**見なくてよい動画を外す**：URLの後ろに `除く:言葉` と書くと、題名にその言葉が入る動画は並びません。いくつかあるときは「、」で区切ります。
+
+```
+https://www.youtube.com/@channel-a 除く:雑談、お知らせ
+https://www.youtube.com/@channel-b
+```

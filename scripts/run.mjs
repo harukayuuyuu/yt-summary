@@ -3,8 +3,8 @@
 //   node scripts/run.mjs redo   … 1本だけ要約を作り直す
 import { readFile, writeFile } from 'node:fs/promises';
 import { deriveKey, encrypt, decrypt, newSalt } from '../docs/crypto.js';
-import { parseChannels, getChannel, getNewVideos } from './youtube.mjs';
-import { createGemini } from './gemini.mjs';
+import { parseChannels, getChannel, getNewVideos, isExcluded } from './youtube.mjs';
+import { createGemini, STYLE } from './gemini.mjs';
 
 const DATA = 'docs/data.enc';
 const STATUS = 'docs/status.json';
@@ -54,7 +54,7 @@ const gemini = (budgetSec) => createGemini({
 
 function applyOk(video, r) {
   Object.assign(video, {
-    summary: r.summary, key_point: r.key_point, partial: r.partial, model: r.model,
+    summary: r.summary, key_point: r.key_point, partial: r.partial, model: r.model, style: STYLE,
     status: 'ok', retry_count: 0, summarized_at: new Date().toISOString(),
   });
   delete video.redo_failed_at;
@@ -70,15 +70,19 @@ async function collect(data, key) {
   const known = new Set(data.videos.map((v) => v.video_id));
   const current = [];
   let problems = badLines.length;
-  for (const [i, target] of targets.entries()) {
+  for (const [i, { target, exclude }] of targets.entries()) {
     try {
       const channel = await getChannel(key, target);
       if (!channel) throw new Error('チャンネルが見つかりません');
       if (current.some((c) => c.id === channel.id)) continue;
       current.push(channel);
-      const { videos, fallback } = await getNewVideos(key, channel.id, since, known);
+      // 前に取り込んだ動画も、外す言葉に当てはまれば一覧から消す
+      const count = data.videos.length;
+      data.videos = data.videos.filter((v) => v.channel_id !== channel.id || !isExcluded(v.title, exclude));
+      const removed = count - data.videos.length;
+      const { videos, fallback } = await getNewVideos(key, channel.id, since, known, exclude);
       for (const v of videos) { data.videos.push(v); known.add(v.video_id); }
-      console.log(`チャンネル${i + 1}：新着 ${videos.length} 本${fallback ? '（3分以下を除く方法に切りかえ）' : ''}`);
+      console.log(`チャンネル${i + 1}：新着 ${videos.length} 本${fallback ? '（3分以下を除く方法に切りかえ）' : ''}${removed ? `、外した動画 ${removed} 本` : ''}`);
     } catch (e) {
       problems++;
       console.log(`チャンネル${i + 1}：取得できませんでした（${e.message}）`);
@@ -94,6 +98,14 @@ async function collect(data, key) {
   return problems;
 }
 
+// チャンネルごとに1本ずつ順番に並べる（動画の多いチャンネルだけが先に進まないように）
+function takeTurns(videos) {
+  const ids = [...new Set(videos.map((v) => v.channel_id))];
+  const groups = ids.map((id) => videos.filter((v) => v.channel_id === id));
+  const longest = Math.max(0, ...groups.map((g) => g.length));
+  return Array.from({ length: longest }, (_, i) => groups.map((g) => g[i]).filter(Boolean)).flat();
+}
+
 async function daily() {
   const started = Date.now();
   const store = await openData(password());
@@ -103,10 +115,13 @@ async function daily() {
   const problems = await collect(data, env('YOUTUBE_API_KEY'));
   const ai = gemini(BUDGET_SEC);
 
-  // 新しいもの・失敗回数の少ないものから
-  const todo = data.videos
-    .filter((v) => v.status === 'pending' || (v.status === 'failed' && v.retry_count < MAX_RETRY))
-    .sort((a, b) => a.retry_count - b.retry_count);
+  // まだ要約のないもの（新しい順、失敗回数の少ないものから）→ 前の書き方の要約の作り直し
+  const todo = [
+    ...takeTurns(data.videos
+      .filter((v) => v.status === 'pending' || (v.status === 'failed' && v.retry_count < MAX_RETRY))
+      .sort((a, b) => a.retry_count - b.retry_count)),
+    ...takeTurns(data.videos.filter((v) => v.status === 'ok' && v.style !== STYLE && v.retry_count < MAX_RETRY)),
+  ];
   // 途中で止まっても結果が残るように、1本ごとに保存する
   if (JSON.stringify(data) !== before) await saveData(store);
 
@@ -119,12 +134,17 @@ async function daily() {
     if (r.kind === 'stop') { stopped = r.reason; break; }
     if (r.kind === 'later') continue;
     if (r.kind === 'ok') { applyOk(video, r); ok++; }
-    else { video.status = 'failed'; video.retry_count++; }
+    else {
+      // 前の要約があれば、それは消さない
+      if (video.status !== 'ok') video.status = 'failed';
+      video.retry_count++;
+    }
     await saveData(store);
   }
 
   const waiting = data.videos.filter((v) => v.status === 'pending').length;
-  console.log(`今回の要約：${ok} 本 / 要約待ち：${waiting} 本`);
+  const oldStyle = data.videos.filter((v) => v.status === 'ok' && v.style !== STYLE).length;
+  console.log(`今回の要約：${ok} 本 / 要約待ち：${waiting} 本 / 前の書き方のまま：${oldStyle} 本`);
   if (stopped) console.log(`Gemini を続けられないため止めました（${stopped}）`);
 
   await writeFile(STATUS, `${JSON.stringify({

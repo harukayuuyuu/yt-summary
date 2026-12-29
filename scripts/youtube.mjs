@@ -16,20 +16,28 @@ async function api(key, path, params) {
   throw err;
 }
 
+// 全角と半角、大文字と小文字の違いを気にせずに比べる
+const plain = (s) => s.normalize('NFKC').toLowerCase();
+export const isExcluded = (title, words) => words.some((w) => plain(title).includes(plain(w)));
+
 // Secrets の CHANNELS（1行に1つ）を読む。IDでもURLでも @ハンドル でもよい。
+// 後ろに「除く:言葉」と書くと、題名にその言葉が入る動画を外す（いくつかあるときは「、」で区切る）。
 export function parseChannels(text) {
   const targets = [];
   const badLines = [];
   text.split(/\r?\n/).forEach((raw, i) => {
     let line = raw.trim();
     if (!line || line.startsWith('#')) return;
+    const [address, words = ''] = line.split(/\s*除く[:：]/);
+    line = address;
+    const exclude = words.split(/[、,]/).map((w) => w.trim()).filter(Boolean);
     try { line = decodeURIComponent(line); } catch { /* % を含むだけの文字列はそのまま使う */ }
     const id = line.match(/UC[\w-]{22}/)?.[0];
     const handle = line.match(/@([^\s/?&]+)/)?.[1];
     const user = line.match(/\/user\/([\w-]+)/)?.[1];
-    if (id) targets.push({ id });
-    else if (handle) targets.push({ forHandle: `@${handle}` });
-    else if (user) targets.push({ forUsername: user });
+    if (id) targets.push({ target: { id }, exclude });
+    else if (handle) targets.push({ target: { forHandle: `@${handle}` }, exclude });
+    else if (user) targets.push({ target: { forUsername: user }, exclude });
     else badLines.push(i + 1);
   });
   return { targets, badLines };
@@ -77,7 +85,7 @@ export function durationSec(iso) {
 }
 
 // 1チャンネル分の、まだ取り込んでいないロング動画を返す。
-export async function getNewVideos(key, channelId, since, known) {
+export async function getNewVideos(key, channelId, since, known, exclude = []) {
   const tail = channelId.slice(2);
   // UULF＝ロング動画だけ、UULV＝配信だけ の一覧（YouTubeが公式には案内していない）
   const longs = await listIds(key, `UULF${tail}`, since);
@@ -99,6 +107,7 @@ export async function getNewVideos(key, channelId, since, known) {
       // 配信予定・配信中・公開前は、記録せずに次の日また確かめる
       if (v.snippet.liveBroadcastContent !== 'none' || sec === 0) continue;
       if (v.status?.privacyStatus !== 'public') continue;
+      if (isExcluded(v.snippet.title, exclude)) continue;
       if (fallback && !trusted.has(v.id) && sec <= SHORT_MAX_SEC) continue;
       const t = v.snippet.thumbnails ?? {};
       videos.push({
