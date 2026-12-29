@@ -1,6 +1,8 @@
 # 変更履歴
 
 ## 未公開
+- 2026-12-30 段階6：`README.md` を作成し、`SETUP.md` にページの公開・ホーム画面・トークンの手順を追加
+- 2026-12-30 段階5：ページ（`docs/index.html`・`app.js`・`style.css`）、ホーム画面用の設定とアイコンを作成
 - 2026-12-27 段階3：動画の取得（`scripts/youtube.mjs`）、要約（`scripts/gemini.mjs`）、全体の流れ（`scripts/run.mjs`）を作成
 - 2026-12-27 段階4：毎日の更新と、要約の作り直しのワークフローを作成。お試し用のファイルを削除
 - 2026-12-27 段階2：Geminiのお試し。`gemini-3.5-flash-lite` で成功、`gemini-3.8-flash` は混雑で失敗
